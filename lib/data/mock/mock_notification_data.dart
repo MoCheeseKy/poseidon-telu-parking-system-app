@@ -1,38 +1,96 @@
 import 'package:flutter/foundation.dart';
+import 'package:poseidon/core/storage/local_cache_storage.dart';
 import 'package:poseidon/data/models/app_notification.dart';
+import 'package:poseidon/data/repositories/notification_repository.dart';
 
 class NotificationStore extends ChangeNotifier {
-  NotificationStore({List<AppNotification>? initialNotifications})
-    : _notifications = List<AppNotification>.from(
-        initialNotifications ?? MockNotificationData.defaultNotifications,
-      );
+  final NotificationRepository _repository;
+  final LocalCacheStorage _cache;
+
+  NotificationStore({
+    List<AppNotification>? initialNotifications,
+    NotificationRepository? repository,
+    LocalCacheStorage? cache,
+  }) : _repository = repository ?? NotificationRepository(),
+       _cache = cache ?? LocalCacheStorage.instance,
+       _notifications = List<AppNotification>.from(
+         initialNotifications ?? MockNotificationData.defaultNotifications,
+       );
 
   List<AppNotification> _notifications;
+  bool _isLoading = false;
 
   List<AppNotification> get notifications => List.unmodifiable(_notifications);
+  bool get isLoading => _isLoading;
 
   int get unreadCount => _notifications.where((item) => item.isUnread).length;
 
-  void markAsRead(String id) {
+  Future<void> _persistNotifications() async {
+    await _cache.writeJsonList(
+      LocalCacheStorage.notificationsCacheKey,
+      _notifications.map((n) => n.toJson()).toList(),
+    );
+  }
+
+  Future<void> loadNotifications() async {
+    _isLoading = true;
+    notifyListeners();
+
+    final cached = await _cache.readJsonList(
+      LocalCacheStorage.notificationsCacheKey,
+    );
+    if (cached != null) {
+      _notifications = cached.map(AppNotification.fromJson).toList();
+      notifyListeners();
+    }
+
+    try {
+      final payload = await _repository.getNotifications();
+      _notifications = payload.notifications;
+      await _persistNotifications();
+    } catch (_) {
+      // Keep cached/fallback notifications on offline error
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> markAsRead(String id) async {
     final index = _notifications.indexWhere((item) => item.id == id);
     if (index == -1 || !_notifications[index].isUnread) return;
     _notifications[index] = _notifications[index].copyWith(isUnread: false);
     notifyListeners();
+
+    try {
+      await _repository.markAsRead(id);
+    } catch (_) {
+      // Keep local read state offline-first
+    }
+    await _persistNotifications();
   }
 
-  void markAllAsRead() {
+  Future<void> markAllAsRead() async {
     if (unreadCount == 0) return;
     _notifications = _notifications
         .map((item) => item.isUnread ? item.copyWith(isUnread: false) : item)
         .toList();
     notifyListeners();
+
+    try {
+      await _repository.markAllAsRead();
+    } catch (_) {
+      // Keep local read state offline-first
+    }
+    await _persistNotifications();
   }
 
-  void resetToDefault() {
+  Future<void> resetToDefault() async {
     _notifications = List<AppNotification>.from(
       MockNotificationData.defaultNotifications,
     );
     notifyListeners();
+    await _persistNotifications();
   }
 }
 
@@ -96,4 +154,3 @@ class MockNotificationData {
     ),
   ];
 }
-

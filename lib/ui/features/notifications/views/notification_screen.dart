@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
+import 'package:poseidon/core/theme/app_transitions.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/data/mock/mock_notification_data.dart';
 import 'package:poseidon/data/models/app_notification.dart';
+import 'package:poseidon/ui/core/widgets/app_toast.dart';
 import 'package:poseidon/ui/core/widgets/drag_handle.dart';
+import 'package:poseidon/ui/core/widgets/loading_dialog.dart';
 import 'package:poseidon/ui/core/widgets/poseidon_sub_app_bar.dart';
 
 class NotificationScreen extends StatefulWidget {
@@ -13,8 +18,8 @@ class NotificationScreen extends StatefulWidget {
     this.store,
   });
 
-  static MaterialPageRoute<void> route({NotificationStore? store}) {
-    return MaterialPageRoute<void>(
+  static Route<void> route({NotificationStore? store}) {
+    return AppPageRoute<void>(
       builder: (_) => NotificationScreen(store: store),
     );
   }
@@ -51,19 +56,54 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 const DragHandle(),
                 Text(
                   item.title.replaceAll('...', ' Periode I'),
-                  style: const TextStyle(
-                    fontSize: 18.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppTypography.sheetTitle,
                 ),
-                const SizedBox(height: 6.0),
-                Text(
-                  '${item.categoryLabel} • ${item.timeLabel}',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary,
-                  ),
+                const SizedBox(height: 10.0),
+                Wrap(
+                  spacing: 8.0,
+                  runSpacing: 6.0,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9.0,
+                        vertical: 4.0,
+                      ),
+                      decoration: BoxDecoration(
+                        color: item.softBackgroundColor,
+                        borderRadius: BorderRadius.circular(10.0),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            item.badgeIcon,
+                            size: 13.0,
+                            color: item.accentColor,
+                          ),
+                          const SizedBox(width: 5.0),
+                          Text(
+                            item.categoryLabel,
+                            style: AppTypography.badge.copyWith(
+                              color: item.accentColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          IconsaxPlusLinear.clock,
+                          size: 13.5,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 4.0),
+                        Text(item.timeLabel, style: AppTypography.caption),
+                      ],
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 14.0),
                 const Divider(height: 1.0, color: Color(0xFFF1F3F5)),
@@ -139,9 +179,19 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     todayItems.where((n) => n.isUnread).length;
 
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 32.0),
+                  padding: const EdgeInsets.fromLTRB(20.0, 8.0, 20.0, 32.0),
                   physics: const BouncingScrollPhysics(),
                   children: [
+                    const Text(
+                      'Notifikasi',
+                      style: TextStyle(
+                        fontSize: 25.0,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16.0),
                     // Top Filter Pills & Tandai Dibaca Action
                     _buildFilterRow(unreadCount),
                     const SizedBox(height: 20.0),
@@ -279,20 +329,17 @@ class _NotificationScreenState extends State<NotificationScreen> {
         InkWell(
           borderRadius: BorderRadius.circular(8.0),
           onTap: unreadCount > 0
-              ? () {
-                  _store.markAllAsRead();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: AppColors.textPrimary,
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10.0),
-                      ),
-                      content: const Text(
-                        'Semua notifikasi ditandai telah dibaca.',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
+              ? () async {
+                  await LoadingDialog.run(
+                    context,
+                    message: 'Menandai notifikasi telah dibaca...',
+                    action: () => _store.markAllAsRead(),
+                  );
+                  if (!mounted) return;
+                  AppToast.success(
+                    context,
+                    title: 'Semua Telah Dibaca',
+                    message: 'Seluruh notifikasi telah ditandai dibaca.',
                   );
                 }
               : null,
@@ -302,10 +349,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.done_all,
+                  IconsaxPlusBold.tick_circle,
                   size: 16.0,
                   color: unreadCount > 0
-                      ? AppColors.avatarDeepRed
+                      ? AppColors.primaryRed
                       : AppColors.textMuted,
                 ),
                 const SizedBox(width: 4.0),

@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
-import 'package:poseidon/data/mock/mock_parking_data.dart';
+import 'package:poseidon/core/network/api_exception.dart';
+import 'package:poseidon/core/theme/app_transitions.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/data/models/report_item.dart';
+import 'package:poseidon/data/stores/parking_store.dart';
+import 'package:poseidon/data/stores/report_store.dart';
 import 'package:poseidon/services/report_media_service.dart';
+import 'package:poseidon/ui/core/widgets/app_toast.dart';
 import 'package:poseidon/ui/core/widgets/drag_handle.dart';
+import 'package:poseidon/ui/core/widgets/loading_dialog.dart';
+import 'package:poseidon/ui/core/widgets/permission_request_sheet.dart';
 import 'package:poseidon/ui/core/widgets/poseidon_sub_app_bar.dart';
 import 'package:poseidon/ui/features/report/widgets/review_report_sheet.dart';
 
@@ -24,11 +32,11 @@ class CreateReportScreen extends StatefulWidget {
     this.mediaService = const ReportMediaService(),
   });
 
-  static MaterialPageRoute<void> route({
+  static Route<void> route({
     required ValueChanged<ReportItem> onReportCreated,
     ReportMediaService mediaService = const ReportMediaService(),
   }) {
-    return MaterialPageRoute<void>(
+    return AppPageRoute<void>(
       builder: (_) => CreateReportScreen(
         onReportCreated: onReportCreated,
         mediaService: mediaService,
@@ -47,23 +55,23 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
   final List<CategoryOption> _categories = const [
     CategoryOption(
       title: 'Parkir menghalangi akses',
-      icon: Icons.do_not_disturb_on_outlined,
+      icon: IconsaxPlusBold.forbidden_2,
     ),
     CategoryOption(
       title: 'Parkir di luar marka',
-      icon: Icons.grid_off_outlined,
+      icon: IconsaxPlusBold.warning_2,
     ),
     CategoryOption(
       title: 'Parkir sembarangan',
-      icon: Icons.warning_amber_rounded,
+      icon: IconsaxPlusBold.danger,
     ),
     CategoryOption(
       title: 'Fasilitas parkir rusak',
-      icon: Icons.build_outlined,
+      icon: IconsaxPlusBold.setting_4,
     ),
     CategoryOption(
       title: 'Lainnya',
-      icon: Icons.more_horiz,
+      icon: IconsaxPlusBold.flag,
     ),
   ];
 
@@ -73,7 +81,9 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
   CapturedReportPhoto? _capturedPhoto;
   bool _isPickingPhoto = false;
 
-  late final List<String> _parkingLocations = MockParkingData.allLocations
+  late final List<String> _parkingLocations = ParkingStore
+      .sharedStore
+      .allLocations
       .map((loc) => loc.name)
       .toList();
 
@@ -97,28 +107,22 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
     super.dispose();
   }
 
-  void _showFeedbackSnackBar(String message) {
+  void _showFeedbackToast(
+    String message, {
+    AppToastType type = AppToastType.info,
+  }) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 2),
-          backgroundColor: AppColors.textPrimary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10.0),
-          ),
-          content: Text(
-            message,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ),
-      );
+    AppToast.show(context, title: message, type: type);
   }
 
   Future<void> _handleCaptureFromCamera() async {
     if (_isPickingPhoto) return;
+    final allowed = await PermissionRequestSheet.ensureAccepted(
+      context,
+      kind: AppPermissionKind.camera,
+    );
+    if (!mounted || !allowed) return;
+
     setState(() => _isPickingPhoto = true);
     try {
       final result = await widget.mediaService.captureFromCamera(context);
@@ -128,11 +132,15 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
           _capturedPhoto = result;
           _hasDefaultSamplePhoto = false;
         });
-        _showFeedbackSnackBar('Foto bukti dari kamera dilampirkan.');
+        _showFeedbackToast(
+          'Foto bukti dari kamera dilampirkan.',
+          type: AppToastType.success,
+        );
       }
     } catch (_) {
-      _showFeedbackSnackBar(
+      _showFeedbackToast(
         'Kamera tidak dapat diakses. Periksa izin kamera perangkat.',
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) {
@@ -143,6 +151,12 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
 
   Future<void> _handlePickFromSystem() async {
     if (_isPickingPhoto) return;
+    final allowed = await PermissionRequestSheet.ensureAccepted(
+      context,
+      kind: AppPermissionKind.gallery,
+    );
+    if (!mounted || !allowed) return;
+
     setState(() => _isPickingPhoto = true);
     try {
       final result = await widget.mediaService.pickFromSystem();
@@ -152,11 +166,15 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
           _capturedPhoto = result;
           _hasDefaultSamplePhoto = false;
         });
-        _showFeedbackSnackBar('Foto bukti berhasil dipilih.');
+        _showFeedbackToast(
+          'Foto bukti berhasil dipilih.',
+          type: AppToastType.success,
+        );
       }
     } catch (_) {
-      _showFeedbackSnackBar(
+      _showFeedbackToast(
         'Gagal membuka galeri atau penyimpanan perangkat.',
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) {
@@ -316,22 +334,45 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
     ReviewReportSheet.show(
       context,
       draftReport: draft,
-      onConfirmSend: () {
-        widget.onReportCreated(draft);
-        Navigator.pop(context); // back from CreateReportScreen
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.textPrimary,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10.0),
+      onConfirmSend: () async {
+        if (!mounted) return;
+        final navigator = Navigator.of(context);
+
+        try {
+          final created = await LoadingDialog.run(
+            context,
+            message: captured != null
+                ? 'Mengirim laporan & mengunggah foto...'
+                : 'Mengirim laporan...',
+            action: () => ReportStore.sharedStore.createReport(
+              category: _selectedCategory,
+              locationName: _selectedLocation,
+              title: draft.title,
+              specificLocation: _specificLocationController.text.trim(),
+              description: draft.description,
+              photoBytes: captured?.bytes,
+              photoFileName: captured?.fileName,
             ),
-            content: const Text(
-              'Laporan Anda berhasil dikirim untuk ditinjau.',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-        );
+          );
+          if (!mounted) return;
+          widget.onReportCreated(created);
+          await AppToast.success(
+            context,
+            title: 'Laporan Terkirim',
+            message: 'Laporanmu sedang diteruskan ke petugas lapangan.',
+          );
+          if (!mounted) return;
+          navigator.pop(true); // Redirect back to ReportScreen
+        } on ApiException catch (e) {
+          if (!mounted) return;
+          _showFeedbackToast(e.message, type: AppToastType.error);
+        } catch (_) {
+          if (!mounted) return;
+          _showFeedbackToast(
+            'Gagal mengirim laporan. Coba lagi.',
+            type: AppToastType.error,
+          );
+        }
       },
     );
   }
@@ -600,30 +641,26 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                                   ? null
                                   : _handleCaptureFromCamera,
                               icon: const Icon(
-                                Icons.camera_alt_outlined,
-                                size: 17.0,
-                                color: Color(0xFF374151),
+                                IconsaxPlusBold.camera,
+                                size: 18.0,
+                                color: AppColors.textPrimary,
                               ),
                               label: const Text(
                                 'Buka Kamera',
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
-                                ),
+                                style: AppTypography.label,
                               ),
                               style: OutlinedButton.styleFrom(
                                 backgroundColor: Colors.white,
                                 side: const BorderSide(
-                                  color: Color(0xFFE5E7EB),
+                                  color: AppColors.border,
                                 ),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10.0,
-                                  vertical: 11.0,
+                                  vertical: 12.0,
                                 ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10.0),
+                                  borderRadius: BorderRadius.circular(12.0),
                                 ),
                               ),
                             ),
@@ -635,30 +672,26 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                                   ? null
                                   : _handlePickFromSystem,
                               icon: const Icon(
-                                Icons.photo_library_outlined,
-                                size: 17.0,
-                                color: Color(0xFF374151),
+                                IconsaxPlusBold.gallery,
+                                size: 18.0,
+                                color: AppColors.textPrimary,
                               ),
                               label: const Text(
                                 'Pilih dari Sistem',
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
-                                ),
+                                style: AppTypography.label,
                               ),
                               style: OutlinedButton.styleFrom(
                                 backgroundColor: Colors.white,
                                 side: const BorderSide(
-                                  color: Color(0xFFE5E7EB),
+                                  color: AppColors.border,
                                 ),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10.0,
-                                  vertical: 11.0,
+                                  vertical: 12.0,
                                 ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10.0),
+                                  borderRadius: BorderRadius.circular(12.0),
                                 ),
                               ),
                             ),

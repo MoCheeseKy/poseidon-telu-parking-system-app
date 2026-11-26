@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
-import 'package:poseidon/data/mock/mock_parking_data.dart';
+import 'package:poseidon/core/theme/app_transitions.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/data/mock/mock_user_profile_data.dart';
 import 'package:poseidon/data/models/parking_location.dart';
+import 'package:poseidon/data/stores/parking_store.dart';
+import 'package:poseidon/ui/core/widgets/app_toast.dart';
+import 'package:poseidon/ui/core/widgets/loading_dialog.dart';
 import 'package:poseidon/ui/core/widgets/poseidon_sub_app_bar.dart';
 import 'package:poseidon/ui/features/detail/views/parking_detail_sheet.dart';
 
@@ -16,11 +21,11 @@ class FavoriteParkingScreen extends StatelessWidget {
     this.onNavigateToMap,
   });
 
-  static MaterialPageRoute<void> route({
+  static Route<void> route({
     UserProfileStore? store,
     ValueChanged<ParkingLocation>? onNavigateToMap,
   }) {
-    return MaterialPageRoute<void>(
+    return AppPageRoute<void>(
       builder: (_) => FavoriteParkingScreen(
         store: store,
         onNavigateToMap: onNavigateToMap,
@@ -52,7 +57,7 @@ class FavoriteParkingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final allLocations = MockParkingData.allLocations;
+    final allLocations = ParkingStore.sharedStore.allLocations;
 
     return Scaffold(
       backgroundColor: AppColors.pageBackground,
@@ -70,20 +75,20 @@ class FavoriteParkingScreen extends StatelessWidget {
                     .toList();
 
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(20.0, 20.0, 20.0, 32.0),
+                  padding: const EdgeInsets.fromLTRB(20.0, 8.0, 20.0, 32.0),
                   physics: const BouncingScrollPhysics(),
                   children: [
+                    const Text(
+                      'Lokasi Parkir Favorit',
+                      style: AppTypography.pageTitle,
+                    ),
+                    const SizedBox(height: 18.0),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
                           'FAVORIT TERSIMPAN',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                            color: AppColors.textSecondary,
-                          ),
+                          style: AppTypography.overline,
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -137,12 +142,7 @@ class FavoriteParkingScreen extends StatelessWidget {
                     const SizedBox(height: 24.0),
                     const Text(
                       'AREA PARKIR LAINNYA',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: AppColors.textSecondary,
-                      ),
+                      style: AppTypography.overline,
                     ),
                     const SizedBox(height: 10.0),
 
@@ -231,19 +231,12 @@ class FavoriteParkingScreen extends StatelessWidget {
                 children: [
                   Text(
                     location.name,
-                    style: const TextStyle(
-                      fontSize: 13.8,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: AppTypography.cardTitle.copyWith(fontSize: 14.0),
                   ),
                   const SizedBox(height: 2.5),
                   Text(
                     _formatLocationSubtitle(location),
-                    style: const TextStyle(
-                      fontSize: 12.0,
-                      color: AppColors.textSecondary,
-                    ),
+                    style: AppTypography.caption,
                   ),
                 ],
               ),
@@ -251,11 +244,35 @@ class FavoriteParkingScreen extends StatelessWidget {
             IconButton(
               tooltip: isFavorite ? 'Hapus dari Favorit' : 'Simpan ke Favorit',
               visualDensity: VisualDensity.compact,
-              onPressed: () => _store.toggleFavoriteParking(location.id),
+              onPressed: () async {
+                final nowFavorite = await LoadingDialog.run(
+                  context,
+                  message: isFavorite
+                      ? 'Menghapus dari favorit...'
+                      : 'Menyimpan ke favorit...',
+                  action: () => _store.toggleFavoriteParking(location.id),
+                );
+                if (!context.mounted) return;
+                if (nowFavorite) {
+                  AppToast.success(
+                    context,
+                    title: 'Disimpan ke Favorit',
+                    message: '${location.name} ditambahkan ke daftar favorit.',
+                  );
+                } else {
+                  AppToast.info(
+                    context,
+                    title: 'Dihapus dari Favorit',
+                    message: '${location.name} dihapus dari daftar favorit.',
+                  );
+                }
+              },
               icon: Icon(
-                isFavorite ? Icons.bookmark_rounded : Icons.bookmark_border,
+                isFavorite
+                    ? IconsaxPlusBold.bookmark
+                    : IconsaxPlusLinear.bookmark,
                 color: isFavorite
-                    ? AppColors.avatarDeepRed
+                    ? AppColors.primaryRed
                     : AppColors.textMuted,
                 size: 21.0,
               ),

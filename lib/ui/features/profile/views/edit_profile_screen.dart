@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
+import 'package:poseidon/core/theme/app_transitions.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/data/mock/mock_user_profile_data.dart';
+import 'package:poseidon/ui/core/widgets/app_toast.dart';
+import 'package:poseidon/ui/core/widgets/loading_dialog.dart';
 import 'package:poseidon/ui/core/widgets/poseidon_sub_app_bar.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -11,8 +15,8 @@ class EditProfileScreen extends StatefulWidget {
     this.store,
   });
 
-  static MaterialPageRoute<void> route({UserProfileStore? store}) {
-    return MaterialPageRoute<void>(
+  static Route<void> route({UserProfileStore? store}) {
+    return AppPageRoute<void>(
       builder: (_) => EditProfileScreen(store: store),
     );
   }
@@ -52,49 +56,38 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  void _saveProfile() {
+  Future<void> _saveProfile() async {
     final fullName = _nameController.text.trim();
     if (fullName.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.avatarDeepRed,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10.0),
-            ),
-            content: const Text('Nama lengkap wajib diisi.'),
-          ),
-        );
+      AppToast.warning(
+        context,
+        title: 'Nama Lengkap Kosong',
+        message: 'Nama lengkap wajib diisi sebelum menyimpan.',
+      );
       return;
     }
 
-    _store.updateProfile(
-      _store.profile.copyWith(
-        fullName: fullName,
-        nim: _nimController.text.trim(),
-        faculty: _facultyController.text.trim(),
-        studyProgram: _prodiController.text.trim(),
-        phoneNumber: _phoneController.text.trim(),
-      ),
+    final updated = _store.profile.copyWith(
+      fullName: fullName,
+      nim: _nimController.text.trim(),
+      faculty: _facultyController.text.trim(),
+      studyProgram: _prodiController.text.trim(),
+      phoneNumber: _phoneController.text.trim(),
     );
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.textPrimary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10.0),
-          ),
-          content: const Text(
-            'Profil berhasil disimpan.',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ),
-      );
+    await LoadingDialog.run(
+      context,
+      message: 'Menyimpan perubahan profil...',
+      action: () => _store.updateProfile(updated),
+    );
+    if (!mounted) return;
+
+    await AppToast.success(
+      context,
+      title: 'Profil Diperbarui',
+      message: 'Perubahan data profil kamu berhasil disimpan.',
+    );
+    if (!mounted) return;
     Navigator.pop(context);
   }
 
@@ -110,9 +103,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600.0),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20.0, 24.0, 20.0, 32.0),
+              padding: const EdgeInsets.fromLTRB(20.0, 8.0, 20.0, 32.0),
               physics: const BouncingScrollPhysics(),
               children: [
+                const Text('Edit Profil', style: AppTypography.pageTitle),
+                const SizedBox(height: 20.0),
                 Center(
                   child: Container(
                     width: 68.0,

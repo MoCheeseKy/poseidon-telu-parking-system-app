@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/data/mock/mock_building_data.dart';
 import 'package:poseidon/data/mock/mock_parking_data.dart';
 import 'package:poseidon/data/models/building.dart';
@@ -178,38 +180,30 @@ class _SearchDestinationSheetState extends State<SearchDestinationSheet> {
                   // Title & Subtitle
                   const Text(
                     'Cari Gedung Tujuan',
-                    style: TextStyle(
-                      fontSize: 20.0,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: AppTypography.sheetTitle,
                   ),
                   const SizedBox(height: 4.0),
                   const Text(
-                    'Cari gedung tujuan kamu, untuk kami bantu cari parkiran terbaik untukmu!',
-                    style: TextStyle(
-                      fontSize: 13.0,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                      height: 1.3,
-                    ),
+                    'Cari gedung tujuan kamu untuk rekomendasi area parkir terbaik.',
+                    style: AppTypography.bodySmall,
                   ),
                   const SizedBox(height: 16.0),
 
-                  // Single Search Field with Red Search Icon & Clear Button
+                  // Search Field with Phosphor Duotone Icon & Clear Button
                   Container(
                     height: 48.0,
                     decoration: BoxDecoration(
                       color: AppColors.cardSurface,
-                      borderRadius: BorderRadius.circular(12.0),
+                      borderRadius: BorderRadius.circular(14.0),
+                      border: Border.all(color: AppColors.subtleCardBorder),
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 14.0),
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.search,
+                          IconsaxPlusLinear.search_normal_1,
                           color: AppColors.primaryRed,
-                          size: 22.0,
+                          size: 19.0,
                         ),
                         const SizedBox(width: 10.0),
                         Expanded(
@@ -221,17 +215,14 @@ class _SearchDestinationSheetState extends State<SearchDestinationSheet> {
                                 _searchQuery = value;
                               });
                             },
-                            style: const TextStyle(
-                              fontSize: 14.0,
+                            style: AppTypography.body.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
                             ),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               hintText:
                                   'Cari nama atau kode gedung (TULT, GKU, FIT...)',
-                              hintStyle: TextStyle(
+                              hintStyle: AppTypography.bodySmall.copyWith(
                                 color: AppColors.textMuted,
-                                fontSize: 13.5,
                               ),
                               border: InputBorder.none,
                               isDense: true,
@@ -251,7 +242,7 @@ class _SearchDestinationSheetState extends State<SearchDestinationSheet> {
                             });
                           },
                           child: const Icon(
-                            Icons.cancel,
+                            IconsaxPlusBold.close_circle,
                             size: 18.0,
                             color: AppColors.textMuted,
                           ),
@@ -418,8 +409,8 @@ class _SearchDestinationSheetState extends State<SearchDestinationSheet> {
               child: Row(
                 children: [
                   Icon(
-                    Icons.apartment_outlined,
-                    size: 18.0,
+                    IconsaxPlusBold.buildings_2,
+                    size: 19.0,
                     color: isSelected
                         ? AppColors.primaryRed
                         : AppColors.textSecondary,
@@ -500,7 +491,7 @@ class _SearchDestinationSheetState extends State<SearchDestinationSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(
-            Icons.search_off_outlined,
+            IconsaxPlusLinear.search_normal_1,
             size: 20.0,
             color: AppColors.textSecondary,
           ),
@@ -621,17 +612,15 @@ class _SearchDestinationSheetState extends State<SearchDestinationSheet> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(
-                    Icons.straighten,
-                    size: 15.0,
+                    IconsaxPlusBold.routing_2,
+                    size: 16.0,
                     color: AppColors.textSecondary,
                   ),
-                  const SizedBox(width: 4.0),
+                  const SizedBox(width: 5.0),
                   Text(
                     best.formattedStraightLineDistance,
-                    style: const TextStyle(
-                      fontSize: 12.0,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
+                    style: AppTypography.caption.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -641,7 +630,7 @@ class _SearchDestinationSheetState extends State<SearchDestinationSheet> {
               // Full-width red action button
               SizedBox(
                 width: double.infinity,
-                height: 44.0,
+                height: 46.0,
                 child: ElevatedButton(
                   key: const Key('select_recommended_parking_button'),
                   onPressed: () => _handleParkingSelection(loc),
@@ -651,21 +640,24 @@ class _SearchDestinationSheetState extends State<SearchDestinationSheet> {
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 12.0),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10.0),
+                      borderRadius: BorderRadius.circular(12.0),
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.near_me, size: 16.0, color: Colors.white),
-                      SizedBox(width: 8.0),
+                      const Icon(
+                        IconsaxPlusBold.direct_up,
+                        size: 17.0,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 8.0),
                       Flexible(
                         child: Text(
                           'Pilih & Mulai Rute ke Parkir',
-                          style: TextStyle(
-                            fontSize: 14.0,
-                            fontWeight: FontWeight.w700,
+                          style: AppTypography.button.copyWith(
+                            color: Colors.white,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -697,7 +689,7 @@ class _SearchDestinationSheetState extends State<SearchDestinationSheet> {
           Row(
             children: [
               const Icon(
-                Icons.local_parking_outlined,
+                IconsaxPlusBold.forbidden_2,
                 size: 20.0,
                 color: AppColors.statusRed,
               ),

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
+import 'package:poseidon/core/theme/app_transitions.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/data/mock/mock_user_profile_data.dart';
+import 'package:poseidon/ui/core/widgets/loading_dialog.dart';
+import 'package:poseidon/ui/core/widgets/permission_request_sheet.dart';
 import 'package:poseidon/ui/core/widgets/poseidon_sub_app_bar.dart';
 
 class NotificationSettingsScreen extends StatelessWidget {
@@ -11,13 +15,32 @@ class NotificationSettingsScreen extends StatelessWidget {
     this.store,
   });
 
-  static MaterialPageRoute<void> route({UserProfileStore? store}) {
-    return MaterialPageRoute<void>(
+  static Route<void> route({UserProfileStore? store}) {
+    return AppPageRoute<void>(
       builder: (_) => NotificationSettingsScreen(store: store),
     );
   }
 
   UserProfileStore get _store => store ?? MockUserProfileData.sharedStore;
+
+  Future<void> _updatePrefWithPermission(
+    BuildContext context, {
+    required bool enabling,
+    required Future<void> Function() saveAction,
+  }) async {
+    if (enabling) {
+      final allowed = await PermissionRequestSheet.ensureAccepted(
+        context,
+        kind: AppPermissionKind.notifications,
+      );
+      if (!context.mounted || !allowed) return;
+    }
+    await LoadingDialog.run(
+      context,
+      message: 'Menyimpan pengaturan notifikasi...',
+      action: saveAction,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,9 +57,14 @@ class NotificationSettingsScreen extends StatelessWidget {
                 final prefs = _store.notificationPreferences;
 
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(20.0, 20.0, 20.0, 32.0),
+                  padding: const EdgeInsets.fromLTRB(20.0, 8.0, 20.0, 32.0),
                   physics: const BouncingScrollPhysics(),
                   children: [
+                    const Text(
+                      'Pengaturan Notifikasi',
+                      style: AppTypography.pageTitle,
+                    ),
+                    const SizedBox(height: 18.0),
                     const Text(
                       'JENIS PEMBERITAHUAN',
                       style: TextStyle(
@@ -61,11 +89,14 @@ class NotificationSettingsScreen extends StatelessWidget {
                             subtitle:
                                 'Kabar saat laporan ditinjau atau selesai ditangani',
                             value: prefs.reportStatusUpdates,
-                            onChanged: (val) {
-                              _store.updateNotificationPreferences(
-                                prefs.copyWith(reportStatusUpdates: val),
-                              );
-                            },
+                            onChanged: (val) => _updatePrefWithPermission(
+                              context,
+                              enabling: val,
+                              saveAction: () =>
+                                  _store.updateNotificationPreferences(
+                                    prefs.copyWith(reportStatusUpdates: val),
+                                  ),
+                            ),
                           ),
                           const Divider(
                             height: 1.0,
@@ -78,11 +109,14 @@ class NotificationSettingsScreen extends StatelessWidget {
                             subtitle:
                                 'Pemberitahuan saat kantong parkir favorit hampir penuh',
                             value: prefs.parkingFullAlerts,
-                            onChanged: (val) {
-                              _store.updateNotificationPreferences(
-                                prefs.copyWith(parkingFullAlerts: val),
-                              );
-                            },
+                            onChanged: (val) => _updatePrefWithPermission(
+                              context,
+                              enabling: val,
+                              saveAction: () =>
+                                  _store.updateNotificationPreferences(
+                                    prefs.copyWith(parkingFullAlerts: val),
+                                  ),
+                            ),
                           ),
                           const Divider(
                             height: 1.0,
@@ -95,11 +129,14 @@ class NotificationSettingsScreen extends StatelessWidget {
                             subtitle:
                                 'Informasi gangguan atau pemeliharaan sensor di lapangan',
                             value: prefs.sensorOfflineAlerts,
-                            onChanged: (val) {
-                              _store.updateNotificationPreferences(
-                                prefs.copyWith(sensorOfflineAlerts: val),
-                              );
-                            },
+                            onChanged: (val) => _updatePrefWithPermission(
+                              context,
+                              enabling: val,
+                              saveAction: () =>
+                                  _store.updateNotificationPreferences(
+                                    prefs.copyWith(sensorOfflineAlerts: val),
+                                  ),
+                            ),
                           ),
                           const Divider(
                             height: 1.0,
@@ -112,11 +149,14 @@ class NotificationSettingsScreen extends StatelessWidget {
                             subtitle:
                                 'Pengalihan akses gerbang saat wisuda atau acara kampus',
                             value: prefs.campusTrafficInfo,
-                            onChanged: (val) {
-                              _store.updateNotificationPreferences(
-                                prefs.copyWith(campusTrafficInfo: val),
-                              );
-                            },
+                            onChanged: (val) => _updatePrefWithPermission(
+                              context,
+                              enabling: val,
+                              saveAction: () =>
+                                  _store.updateNotificationPreferences(
+                                    prefs.copyWith(campusTrafficInfo: val),
+                                  ),
+                            ),
                           ),
                         ],
                       ),
@@ -145,9 +185,13 @@ class NotificationSettingsScreen extends StatelessWidget {
                         subtitle:
                             'Nonaktifkan bunyi notifikasi pukul 21.00 – 06.00 WIB',
                         value: prefs.quietHoursEnabled,
-                        onChanged: (val) {
-                          _store.updateNotificationPreferences(
-                            prefs.copyWith(quietHoursEnabled: val),
+                        onChanged: (val) async {
+                          await LoadingDialog.run(
+                            context,
+                            message: 'Menyimpan pengaturan notifikasi...',
+                            action: () => _store.updateNotificationPreferences(
+                              prefs.copyWith(quietHoursEnabled: val),
+                            ),
                           );
                         },
                       ),

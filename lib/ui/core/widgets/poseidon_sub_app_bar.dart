@@ -1,9 +1,15 @@
-import 'package:flutter/material.dart';
-import 'package:poseidon/core/constants/app_colors.dart';
-import 'package:poseidon/data/mock/mock_notification_data.dart';
-import 'package:poseidon/ui/features/notifications/views/notification_screen.dart';
+import 'dart:math' as math;
 
-/// Shared white sub-page AppBar matching Pusat Bantuan, Tentang Kami, and Notifikasi designs.
+import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
+import 'package:poseidon/core/constants/app_colors.dart';
+import 'package:poseidon/core/theme/app_transitions.dart';
+import 'package:poseidon/ui/core/widgets/poseidon_app_bar.dart';
+
+/// Notch-safe, ultra-clean sub-page header with generous top breathing room:
+/// - Left: tactile dashed-ring circular Back button (reference aesthetic).
+/// - Right: optional tactile Notification bubble (no user avatar or header title
+///   that could clash with device notches; titles live comfortably inside page body).
 class PoseidonSubAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final bool showActions;
@@ -21,99 +27,95 @@ class PoseidonSubAppBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(72.0);
 
   @override
   Widget build(BuildContext context) {
-    return AppBar(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      leading: IconButton(
-        tooltip: 'Kembali',
-        icon: const Icon(
-          Icons.arrow_back,
-          color: AppColors.textPrimary,
-          size: 22.0,
-        ),
-        onPressed: onBackTap ?? () => Navigator.maybePop(context),
-      ),
-      titleSpacing: 0,
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 17.0,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.2,
-          color: AppColors.textPrimary,
-        ),
-      ),
-      actions: showActions
-          ? [
-              ListenableBuilder(
-                listenable: MockNotificationData.sharedStore,
-                builder: (context, _) {
-                  final unreadCount =
-                      MockNotificationData.sharedStore.unreadCount;
-                  return IconButton(
-                    tooltip: 'Notifikasi',
-                    onPressed:
-                        onNotificationTap ??
-                        () {
-                          Navigator.push(context, NotificationScreen.route());
-                        },
-                    icon: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        const Icon(
-                          Icons.notifications_none_outlined,
-                          color: Color(0xFF525866),
-                          size: 23.0,
-                        ),
-                        if (unreadCount > 0)
-                          Positioned(
-                            right: 1.0,
-                            top: 1.0,
-                            child: Container(
-                              width: 7.5,
-                              height: 7.5,
-                              decoration: BoxDecoration(
-                                color: AppColors.avatarDeepRed,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 1.2,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              GestureDetector(
-                onTap: onProfileTap ?? () => Navigator.maybePop(context),
-                child: Container(
-                  margin: const EdgeInsets.only(right: 16.0, left: 4.0),
-                  width: 34.0,
-                  height: 34.0,
-                  decoration: const BoxDecoration(
-                    color: AppColors.avatarDeepRed,
-                    shape: BoxShape.circle,
+    final topPadding = MediaQuery.paddingOf(context).top;
+
+    return Container(
+      color: AppColors.pageBackground,
+      padding: EdgeInsets.fromLTRB(20.0, topPadding + 16.0, 20.0, 10.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Tooltip(
+            message: 'Kembali',
+            child: TactileScale(
+              pressedScale: 0.88,
+              onTap: onBackTap ?? () => Navigator.maybePop(context),
+              child: SizedBox(
+                key: const Key('sub_header_back_button'),
+                width: 44.0,
+                height: 44.0,
+                child: CustomPaint(
+                  painter: _DashedCircleRingPainter(
+                    color: AppColors.textSecondary.withValues(alpha: 0.45),
                   ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.person_outline,
-                      color: Colors.white,
-                      size: 19.0,
+                  child: Container(
+                    margin: const EdgeInsets.all(2.0),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      IconsaxPlusLinear.arrow_left,
+                      color: AppColors.textPrimary,
+                      size: 19.5,
                     ),
                   ),
                 ),
               ),
-            ]
-          : null,
+            ),
+          ),
+          if (showActions)
+            NotificationBubbleButton(
+              onTap: onNotificationTap,
+              size: 44.0,
+            )
+          else
+            const SizedBox(width: 44.0),
+        ],
+      ),
     );
   }
+}
+
+class _DashedCircleRingPainter extends CustomPainter {
+  final Color color;
+
+  const _DashedCircleRingPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25
+      ..strokeCap = StrokeCap.round
+      ..isAntiAlias = true;
+
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) / 2) - 1.0;
+    const int dashCount = 14;
+    const double sweepPerDash = (2 * math.pi) / dashCount;
+    const double dashArc = sweepPerDash * 0.56;
+
+    for (int i = 0; i < dashCount; i++) {
+      final startAngle = i * sweepPerDash;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        startAngle,
+        dashArc,
+        false,
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedCircleRingPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

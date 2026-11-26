@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 
 enum NotificationSection {
   today,
@@ -35,6 +36,41 @@ class AppNotification {
     this.isUnread = false,
   });
 
+  factory AppNotification.fromJson(Map<String, dynamic> json) {
+    final sectionStr = (json['section'] ?? 'today').toString();
+    final catStr = (json['categoryType'] ?? 'campusInfo').toString();
+    return AppNotification(
+      id: (json['id'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      message: (json['message'] ?? '').toString(),
+      fullDetail: (json['fullDetail'] ?? '').toString(),
+      timeLabel: (json['timeLabel'] ?? '').toString(),
+      categoryLabel: (json['categoryLabel'] ?? '').toString(),
+      section: sectionStr == 'yesterday'
+          ? NotificationSection.yesterday
+          : NotificationSection.today,
+      categoryType: NotificationCategoryType.values.firstWhere(
+        (e) => e.name == catStr,
+        orElse: () => NotificationCategoryType.campusInfo,
+      ),
+      isUnread: json['isUnread'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'message': message,
+      'fullDetail': fullDetail,
+      'timeLabel': timeLabel,
+      'categoryLabel': categoryLabel,
+      'section': section.name,
+      'categoryType': categoryType.name,
+      'isUnread': isUnread,
+    };
+  }
+
   AppNotification copyWith({
     String? id,
     String? title,
@@ -62,26 +98,26 @@ class AppNotification {
   IconData get leadingIcon {
     switch (categoryType) {
       case NotificationCategoryType.parkingReportPending:
-        return Icons.assignment_turned_in_outlined;
+        return IconsaxPlusBold.flag;
       case NotificationCategoryType.sensorStatus:
-        return Icons.sensors_off;
+        return IconsaxPlusBold.wifi_square;
       case NotificationCategoryType.campusInfo:
-        return Icons.campaign_outlined;
+        return IconsaxPlusBold.notification_bing;
       case NotificationCategoryType.parkingReportResolved:
-        return Icons.check_circle_outline;
+        return IconsaxPlusBold.tick_circle;
     }
   }
 
   IconData get badgeIcon {
     switch (categoryType) {
       case NotificationCategoryType.parkingReportPending:
-        return Icons.directions_car_outlined;
+        return IconsaxPlusBold.car;
       case NotificationCategoryType.sensorStatus:
-        return Icons.router_outlined;
+        return IconsaxPlusBold.radar_2;
       case NotificationCategoryType.campusInfo:
-        return Icons.school_outlined;
+        return IconsaxPlusBold.buildings_2;
       case NotificationCategoryType.parkingReportResolved:
-        return Icons.check;
+        return IconsaxPlusBold.tick_circle;
     }
   }
 

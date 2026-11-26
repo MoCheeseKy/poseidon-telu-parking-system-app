@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
+import 'package:poseidon/core/theme/app_transitions.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
+import 'package:poseidon/ui/core/widgets/app_toast.dart';
 import 'package:poseidon/ui/core/widgets/drag_handle.dart';
 import 'package:poseidon/ui/core/widgets/poseidon_sub_app_bar.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -44,8 +48,8 @@ class HelpCenterScreen extends StatefulWidget {
   static const String supportPhoneNumber = '+6281210714320';
   static const String supportWhatsAppDigits = '6281210714320';
 
-  static MaterialPageRoute<void> route() {
-    return MaterialPageRoute<void>(
+  static Route<void> route() {
+    return AppPageRoute<void>(
       builder: (_) => const HelpCenterScreen(),
     );
   }
@@ -138,21 +142,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
   }
 
   void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.textPrimary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10.0),
-          ),
-          content: Text(
-            message,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ),
-      );
+    AppToast.info(context, title: message);
   }
 
   void _openContactSheet() {
@@ -385,10 +375,13 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
                       color: AppColors.textPrimary,
                     ),
                     decoration: InputDecoration(
-                      prefixIcon: const Icon(
-                        Icons.search,
-                        color: AppColors.textMuted,
-                        size: 20.0,
+                      prefixIcon: const Padding(
+                        padding: EdgeInsets.all(12.0),
+                        child: Icon(
+                          IconsaxPlusLinear.search_normal_1,
+                          color: AppColors.textMuted,
+                          size: 19.0,
+                        ),
                       ),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
@@ -398,7 +391,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
                                 setState(() => _searchQuery = '');
                               },
                               icon: const Icon(
-                                Icons.close,
+                                IconsaxPlusBold.close_circle,
                                 size: 18.0,
                                 color: AppColors.textMuted,
                               ),
@@ -545,10 +538,10 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
                     ),
                     child: Icon(
                       isExpanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      size: 20.0,
-                      color: const Color(0xFF4B5563),
+                          ? IconsaxPlusLinear.arrow_up_2
+                          : IconsaxPlusLinear.arrow_down_2,
+                      size: 16.0,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -709,19 +702,15 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
           Row(
             children: const [
               Icon(
-                Icons.access_time,
-                size: 16.5,
-                color: AppColors.avatarDeepRed,
+                IconsaxPlusBold.clock,
+                size: 17.0,
+                color: AppColors.primaryRed,
               ),
               SizedBox(width: 7.0),
               Expanded(
                 child: Text(
                   'Senin – Jumat (07.30 – 17.00 WIB)',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
-                  ),
+                  style: AppTypography.caption,
                 ),
               ),
             ],
@@ -736,25 +725,21 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
                 backgroundColor: AppColors.softRedTint,
                 foregroundColor: AppColors.textPrimary,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.0),
+                  borderRadius: BorderRadius.circular(14.0),
                 ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: const [
                   Icon(
-                    Icons.phone_outlined,
-                    size: 18.5,
-                    color: AppColors.avatarDeepRed,
+                    IconsaxPlusBold.call,
+                    size: 18.0,
+                    color: AppColors.primaryRed,
                   ),
                   SizedBox(width: 8.0),
                   Text(
                     'Hubungi Kami',
-                    style: TextStyle(
-                      fontSize: 14.0,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: AppTypography.button,
                   ),
                 ],
               ),

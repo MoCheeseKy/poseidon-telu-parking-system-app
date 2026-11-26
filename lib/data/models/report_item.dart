@@ -84,6 +84,58 @@ class ReportItem {
       attachmentBytes != null ||
       (imageAttachment != null && imageAttachment!.isNotEmpty);
 
+  bool get isNetworkAttachment =>
+      imageAttachment != null &&
+      (imageAttachment!.startsWith('http://') ||
+          imageAttachment!.startsWith('https://'));
+
+  factory ReportItem.fromJson(Map<String, dynamic> json) {
+    final statusStr = (json['status'] ?? 'sedangDitinjau').toString();
+    final imageValue =
+        (json['imageUrl'] ?? json['imageAttachment']) as String?;
+    return ReportItem(
+      id: (json['id'] ?? '').toString(),
+      reportNumber: (json['reportNumber'] ?? '#R-00001').toString(),
+      title: (json['title'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+      status: ReportStatus.values.firstWhere(
+        (e) => e.name == statusStr,
+        orElse: () => ReportStatus.sedangDitinjau,
+      ),
+      timestamp: (json['timestamp'] ?? '').toString(),
+      reportDate: (json['reportDate'] ?? '').toString(),
+      reportTime: (json['reportTime'] ?? '').toString(),
+      locationName: json['locationName'] as String?,
+      specificLocation: json['specificLocation'] as String?,
+      category: json['category'] as String?,
+      imageAttachment: imageValue,
+      attachmentFileName: json['attachmentFileName'] as String?,
+      attachmentBadge:
+          (json['attachmentBadge'] ?? 'Tanpa Lampiran').toString(),
+      notes: json['notes'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'reportNumber': reportNumber,
+      'title': title,
+      'description': description,
+      'status': status.name,
+      'timestamp': timestamp,
+      'reportDate': reportDate,
+      'reportTime': reportTime,
+      'locationName': locationName,
+      'specificLocation': specificLocation,
+      'category': category,
+      'imageAttachment': imageAttachment,
+      'attachmentFileName': attachmentFileName,
+      'attachmentBadge': attachmentBadge,
+      'notes': notes,
+    };
+  }
+
   ReportItem copyWith({
     String? id,
     String? reportNumber,

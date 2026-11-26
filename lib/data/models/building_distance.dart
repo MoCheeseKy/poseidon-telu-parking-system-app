@@ -13,4 +13,13 @@ class BuildingDistance {
   String get formattedDistance => isStraightLineEstimate
       ? '±$distanceMeters m (garis lurus)'
       : '$distanceMeters m';
+
+  factory BuildingDistance.fromJson(Map<String, dynamic> json) {
+    return BuildingDistance(
+      buildingName: (json['buildingName'] ?? '').toString(),
+      distanceMeters: (json['distanceMeters'] as num?)?.toInt() ?? 0,
+      isStraightLineEstimate:
+          json['isStraightLineEstimate'] as bool? ?? false,
+    );
+  }
 }

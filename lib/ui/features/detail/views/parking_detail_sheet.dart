@@ -1,22 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
-import 'package:poseidon/data/mock/mock_building_data.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/data/mock/mock_parking_data.dart';
+import 'package:poseidon/data/mock/mock_user_profile_data.dart';
 import 'package:poseidon/data/models/building_distance.dart';
 import 'package:poseidon/data/models/parking_location.dart';
+import 'package:poseidon/data/stores/parking_store.dart';
 import 'package:poseidon/services/recommendation_service.dart';
+import 'package:poseidon/services/routing_service.dart';
+import 'package:poseidon/ui/core/widgets/app_toast.dart';
 import 'package:poseidon/ui/core/widgets/drag_handle.dart';
+import 'package:poseidon/ui/core/widgets/loading_dialog.dart';
 
 class ParkingDetailSheet extends StatefulWidget {
   final ParkingLocation? location;
   final List<BuildingDistance>? buildingDistances;
   final VoidCallback? onStartNavigation;
+  final VoidCallback? onOpenGoogleMaps;
 
   const ParkingDetailSheet({
     super.key,
     this.location,
     this.buildingDistances,
     this.onStartNavigation,
+    this.onOpenGoogleMaps,
   });
 
   /// Helper to display the Parking Detail as a modal bottom sheet
@@ -25,6 +33,7 @@ class ParkingDetailSheet extends StatefulWidget {
     ParkingLocation? location,
     List<BuildingDistance>? buildingDistances,
     VoidCallback? onStartNavigation,
+    VoidCallback? onOpenGoogleMaps,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -37,6 +46,7 @@ class ParkingDetailSheet extends StatefulWidget {
         location: location,
         buildingDistances: buildingDistances,
         onStartNavigation: onStartNavigation,
+        onOpenGoogleMaps: onOpenGoogleMaps,
       ),
     );
   }
@@ -55,7 +65,10 @@ class _ParkingDetailSheetState extends State<ParkingDetailSheet> {
   @override
   void initState() {
     super.initState();
-    _selectedVehicle = widget.location?.vehicleType ?? VehicleType.motor;
+    final loc = widget.location ?? MockParkingData.tultParking;
+    _selectedVehicle = loc.vehicleType;
+    _isBookmarked =
+        MockUserProfileData.sharedStore.isFavoriteParking(loc.id);
   }
 
   void _toggleVehicle() {
@@ -66,10 +79,33 @@ class _ParkingDetailSheetState extends State<ParkingDetailSheet> {
     });
   }
 
-  void _toggleBookmark() {
+  Future<void> _toggleBookmark() async {
+    final loc = widget.location ?? MockParkingData.tultParking;
+    final wasBookmarked = _isBookmarked;
+    final nowBookmarked = await LoadingDialog.run(
+      context,
+      message: wasBookmarked
+          ? 'Menghapus dari favorit...'
+          : 'Menyimpan ke favorit...',
+      action: () => MockUserProfileData.sharedStore.toggleFavoriteParking(loc.id),
+    );
+    if (!mounted) return;
     setState(() {
-      _isBookmarked = !_isBookmarked;
+      _isBookmarked = nowBookmarked;
     });
+    if (nowBookmarked) {
+      AppToast.success(
+        context,
+        title: 'Disimpan ke Favorit',
+        message: '${loc.name} ditambahkan ke lokasi favorit.',
+      );
+    } else {
+      AppToast.info(
+        context,
+        title: 'Dihapus dari Favorit',
+        message: '${loc.name} dihapus dari lokasi favorit.',
+      );
+    }
   }
 
   Color _statusColorFor(ParkingStatus status) {
@@ -94,7 +130,7 @@ class _ParkingDetailSheetState extends State<ParkingDetailSheet> {
     }
     final computed = _recommendationService.calculateNearestBuildings(
       location: loc,
-      buildings: MockBuildingData.getAllBuildings(),
+      buildings: ParkingStore.sharedStore.buildings,
       limit: 3,
     );
     return computed.isNotEmpty ? computed : MockParkingData.tultNearestBuildings;
@@ -128,23 +164,14 @@ class _ParkingDetailSheetState extends State<ParkingDetailSheet> {
                 // Title & Subtitle
                 Text(
                   widget.location == null ? 'Lapangan Parkir TULT' : loc.name,
-                  style: const TextStyle(
-                    fontSize: 20.0,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppTypography.sheetTitle,
                 ),
                 const SizedBox(height: 4.0),
                 Text(
                   loc.subArea.isNotEmpty
                       ? loc.subArea
                       : 'Kawasan Fakultas Informatika (FIF) & Fakultas Kedokteran (FK)',
-                  style: const TextStyle(
-                    fontSize: 13.0,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                    height: 1.3,
-                  ),
+                  style: AppTypography.bodySmall,
                 ),
                 const SizedBox(height: 16.0),
 
@@ -161,15 +188,15 @@ class _ParkingDetailSheetState extends State<ParkingDetailSheet> {
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.primaryRed,
-                          borderRadius: BorderRadius.circular(8.0),
+                          borderRadius: BorderRadius.circular(10.0),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               _selectedVehicle == VehicleType.motor
-                                  ? Icons.two_wheeler
-                                  : Icons.directions_car,
+                                  ? Icons.two_wheeler_rounded
+                                  : IconsaxPlusBold.car,
                               color: Colors.white,
                               size: 16.0,
                             ),
@@ -178,25 +205,36 @@ class _ParkingDetailSheetState extends State<ParkingDetailSheet> {
                               _selectedVehicle == VehicleType.motor
                                   ? 'Motor'
                                   : 'Mobil',
-                              style: const TextStyle(
-                                fontSize: 13.0,
-                                fontWeight: FontWeight.w700,
+                              style: AppTypography.label.copyWith(
                                 color: Colors.white,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: 14.0),
+                    const SizedBox(width: 12.0),
                     Expanded(
-                      child: Text(
-                        loc.gateInfo,
-                        style: const TextStyle(
-                          fontSize: 15.0,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            IconsaxPlusBold.location,
+                            size: 16.0,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 5.0),
+                          Expanded(
+                            child: Text(
+                              loc.gateInfo,
+                              style: AppTypography.cardTitle.copyWith(
+                                fontSize: 14.0,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -324,25 +362,12 @@ class _ParkingDetailSheetState extends State<ParkingDetailSheet> {
                         height: 48.0,
                         child: ElevatedButton(
                           onPressed: () {
-                            final messenger = ScaffoldMessenger.maybeOf(
-                              context,
-                            );
                             if (widget.onStartNavigation != null) {
                               widget.onStartNavigation!();
                               if (Navigator.of(context).canPop()) {
                                 Navigator.of(context).pop();
                               }
                             }
-                            messenger?.hideCurrentSnackBar();
-                            messenger?.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Memulai panduan arah ke ${loc.name}...',
-                                ),
-                                duration: const Duration(seconds: 2),
-                                backgroundColor: AppColors.textPrimary,
-                              ),
-                            );
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primaryRed,
@@ -355,22 +380,21 @@ class _ParkingDetailSheetState extends State<ParkingDetailSheet> {
                               borderRadius: BorderRadius.circular(10.0),
                             ),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.near_me,
-                                size: 18.0,
+                              const Icon(
+                                IconsaxPlusBold.direct_up,
+                                size: 17.0,
                                 color: Colors.white,
                               ),
-                              SizedBox(width: 8.0),
+                              const SizedBox(width: 8.0),
                               Flexible(
                                 child: Text(
                                   'Mulai Navigasi ke Parkir',
-                                  style: TextStyle(
-                                    fontSize: 14.0,
-                                    fontWeight: FontWeight.w700,
+                                  style: AppTypography.button.copyWith(
+                                    color: Colors.white,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -380,32 +404,81 @@ class _ParkingDetailSheetState extends State<ParkingDetailSheet> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12.0),
+                    const SizedBox(width: 10.0),
+                    Tooltip(
+                      message: 'Buka di Google Maps',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          key: const Key('detail_open_google_maps_button'),
+                          onTap: () async {
+                            if (widget.onOpenGoogleMaps != null) {
+                              widget.onOpenGoogleMaps!();
+                              return;
+                            }
+                            final launched = await RoutingService()
+                                .openExternalGoogleMaps(destination: loc);
+                            if (!launched && context.mounted) {
+                              AppToast.error(
+                                context,
+                                title: 'Gagal Membuka Google Maps',
+                                message: 'Google Maps tidak tersedia di perangkat ini.',
+                              );
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(12.0),
+                          child: Container(
+                            width: 48.0,
+                            height: 48.0,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12.0),
+                              border: Border.all(
+                                color: AppColors.border,
+                                width: 1.0,
+                              ),
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                IconsaxPlusBold.map_1,
+                                color: AppColors.primaryRed,
+                                size: 21.0,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10.0),
                     Material(
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: _toggleBookmark,
-                        borderRadius: BorderRadius.circular(10.0),
+                        borderRadius: BorderRadius.circular(12.0),
                         child: Container(
                           width: 48.0,
                           height: 48.0,
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(10.0),
+                            color: _isBookmarked
+                                ? AppColors.primaryRedSoft
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(12.0),
                             border: Border.all(
-                              color: AppColors.border,
+                              color: _isBookmarked
+                                  ? AppColors.primaryRed.withValues(alpha: 0.35)
+                                  : AppColors.border,
                               width: 1.0,
                             ),
                           ),
                           child: Center(
                             child: Icon(
                               _isBookmarked
-                                  ? Icons.bookmark
-                                  : Icons.bookmark_outline,
+                                  ? IconsaxPlusBold.bookmark
+                                  : IconsaxPlusLinear.bookmark,
                               color: _isBookmarked
                                   ? AppColors.primaryRed
                                   : AppColors.textSecondary,
-                              size: 22.0,
+                              size: 21.0,
                             ),
                           ),
                         ),

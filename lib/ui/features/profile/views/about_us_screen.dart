@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
+import 'package:poseidon/core/theme/app_transitions.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/ui/core/widgets/drag_handle.dart';
 import 'package:poseidon/ui/core/widgets/poseidon_brand_logo.dart';
 import 'package:poseidon/ui/core/widgets/poseidon_sub_app_bar.dart';
@@ -44,8 +47,8 @@ class AboutUsScreen extends StatelessWidget {
     ),
   ];
 
-  static MaterialPageRoute<void> route() {
-    return MaterialPageRoute<void>(
+  static Route<void> route() {
+    return AppPageRoute<void>(
       builder: (_) => const AboutUsScreen(),
     );
   }
@@ -81,20 +84,36 @@ class AboutUsScreen extends StatelessWidget {
                       children: [
                         const Text(
                           'Tentang Pengembang Aplikasi',
-                          style: TextStyle(
-                            fontSize: 19.0,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.3,
-                            color: AppColors.textPrimary,
-                          ),
+                          style: AppTypography.sheetTitle,
                         ),
-                        const SizedBox(height: 4.0),
-                        const Text(
-                          'Tim Pengembang Poseidon • Mobile Programming',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondary,
-                          ),
+                        const SizedBox(height: 6.0),
+                        Wrap(
+                          spacing: 8.0,
+                          runSpacing: 6.0,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Text(
+                              'Tim Pengembang Poseidon',
+                              style: AppTypography.caption,
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8.0,
+                                vertical: 3.0,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryRedSoft,
+                                borderRadius: BorderRadius.circular(8.0),
+                              ),
+                              child: Text(
+                                'Mobile Programming',
+                                style: AppTypography.badge.copyWith(
+                                  fontSize: 10.5,
+                                  color: AppColors.primaryRed,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 16.0),
                         const Divider(height: 1.0, color: Color(0xFFF1F3F5)),
@@ -470,7 +489,7 @@ class AboutUsScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       _buildInfoRow(
-                        icon: Icons.gavel_outlined,
+                        icon: IconsaxPlusBold.judge,
                         title: 'Ketentuan Penggunaan Layanan',
                         onTap: () => _showInfoSheet(
                           context,
@@ -503,7 +522,7 @@ class AboutUsScreen extends StatelessWidget {
                         endIndent: 18.0,
                       ),
                       _buildInfoRow(
-                        icon: Icons.code_rounded,
+                        icon: IconsaxPlusBold.code,
                         title: 'Tentang Pengembang Aplikasi',
                         onTap: () => _showDevelopersSheet(context),
                       ),
@@ -515,17 +534,33 @@ class AboutUsScreen extends StatelessWidget {
                         endIndent: 18.0,
                       ),
                       _buildInfoRow(
-                        icon: Icons.history_edu_outlined,
+                        icon: IconsaxPlusBold.document_text,
                         title: 'Catatan Rilis Pembaruan (Changelog)',
                         onTap: () => _showInfoSheet(
                           context,
                           title: 'Catatan Rilis Pembaruan',
-                          subtitle: appVersion,
+                          subtitle: '$appVersion (26 November 2026)',
                           paragraphs: const [
                             (
-                              heading: 'Rilis Antarmuka Aplikasi',
+                              heading: 'Navigasi Rute Jalan & Handoff Google Maps',
                               body:
-                                  'Seluruh tampilan utama aplikasi Poseidon kini telah tersedia dan dapat digunakan secara menyeluruh. Rilis ini mencakup antarmuka peta parkir kampus interaktif, rekomendasi parkir berdasarkan gedung tujuan, ringkasan aktivitas keterisian parkir, alur pembuatan laporan kendala beserta pengambilan foto bukti, hingga halaman notifikasi, pusat bantuan, dan pengelolaan profil pengguna.',
+                                  '- Rute menuju area parkir kini mengikuti jaringan jalan asli (OSRM) dengan pembaruan posisi GPS langsung saat pengguna bergerak.\n'
+                                  '- Tersedia tombol buka rute langsung ke Google Maps pada kartu tujuan dan detail area parkir.\n'
+                                  '- Pengguna otomatis dicegah diarahkan ke parkiran yang sedang penuh dan langsung diberikan rekomendasi alternatif terdekat yang masih tersedia.',
+                            ),
+                            (
+                              heading: 'Peta Penuh & Antarmuka Baru',
+                              body:
+                                  '- Halaman peta kini tampil penuh secara default dengan tombol khusus Daftar Parkir serta kartu rute mengambang yang ringkas.\n'
+                                  '- Bottom navigation bar diperbarui menjadi kapsul putih mengambang dengan tombol navigasi merah Telkom University (#ED1E28).\n'
+                                  '- Header utama dan sub-halaman dibuat lebih minimalis, lega di tepi atas, serta aman untuk perangkat dengan notch.',
+                            ),
+                            (
+                              heading: 'Alur Izin, Umpan Balik & Penyimpanan Offline',
+                              body:
+                                  '- Bottom sheet perizinan kontekstual untuk GPS, kamera, galeri, dan notifikasi dilengkapi ilustrasi vektor.\n'
+                                  '- Notifikasi status dan proses login/logout tampil melalui feedback bottom sheet dengan jeda otomatis 3 detik.\n'
+                                  '- Integrasi penuh CRUD kendaraan terdaftar, sinkronisasi cache offline-first, shimmer skeleton, serta perbaikan stabilitas perpindahan tab.',
                             ),
                           ],
                         ),
@@ -553,26 +588,31 @@ class AboutUsScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 16.0),
         child: Row(
           children: [
-            Icon(
-              icon,
-              size: 20.0,
-              color: const Color(0xFF525866),
+            Container(
+              width: 36.0,
+              height: 36.0,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceGrey,
+                borderRadius: BorderRadius.circular(10.0),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                icon,
+                size: 19.0,
+                color: AppColors.textPrimary,
+              ),
             ),
             const SizedBox(width: 14.0),
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
-                  fontSize: 13.8,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
+                style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
             const Icon(
-              Icons.chevron_right_rounded,
-              size: 20.0,
-              color: Color(0xFF6B7280),
+              IconsaxPlusLinear.arrow_right_3,
+              size: 16.0,
+              color: AppColors.textMuted,
             ),
           ],
         ),

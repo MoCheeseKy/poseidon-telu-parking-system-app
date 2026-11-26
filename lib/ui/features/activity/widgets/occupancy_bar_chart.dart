@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/data/models/activity_analytics.dart';
 
 class OccupancyBarChart extends StatefulWidget {
@@ -35,15 +36,15 @@ class _OccupancyBarChartState extends State<OccupancyBarChart> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.all(18.0),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(color: const Color(0xFFF1F1F1)),
+        borderRadius: BorderRadius.circular(18.0),
+        border: Border.all(color: AppColors.subtleCardBorder),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.025),
-            blurRadius: 8.0,
+            blurRadius: 10.0,
             offset: const Offset(0, 2),
           ),
         ],
@@ -52,26 +53,11 @@ class _OccupancyBarChartState extends State<OccupancyBarChart> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Title
-          Text(
-            widget.title,
-            style: const TextStyle(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-              color: AppColors.textPrimary,
-            ),
-          ),
+          Text(widget.title, style: AppTypography.sectionTitle),
           const SizedBox(height: 3.0),
 
           // Subtitle
-          Text(
-            widget.subtitle,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w400,
-              color: AppColors.textSecondary,
-            ),
-          ),
+          Text(widget.subtitle, style: AppTypography.bodySmall),
           const SizedBox(height: 16.0),
 
           // Peak Badge Tooltip (positioned above peak bar)

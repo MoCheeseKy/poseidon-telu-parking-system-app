@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/data/models/parking_location.dart';
 
 class VehicleTypeSelector extends StatelessWidget {
@@ -15,10 +17,11 @@ class VehicleTypeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 44.0,
+      height: 46.0,
       decoration: BoxDecoration(
         color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(10.0),
+        borderRadius: BorderRadius.circular(14.0),
+        border: Border.all(color: AppColors.subtleCardBorder),
       ),
       padding: const EdgeInsets.all(4.0),
       child: Row(
@@ -27,7 +30,8 @@ class VehicleTypeSelector extends StatelessWidget {
             child: _buildOption(
               type: VehicleType.motor,
               label: 'Motor',
-              icon: Icons.two_wheeler,
+              activeIcon: Icons.two_wheeler_rounded,
+              inactiveIcon: Icons.two_wheeler_rounded,
               isSelected: selectedType == VehicleType.motor,
             ),
           ),
@@ -36,7 +40,8 @@ class VehicleTypeSelector extends StatelessWidget {
             child: _buildOption(
               type: VehicleType.mobil,
               label: 'Mobil',
-              icon: Icons.directions_car_outlined,
+              activeIcon: IconsaxPlusBold.car,
+              inactiveIcon: IconsaxPlusLinear.car,
               isSelected: selectedType == VehicleType.mobil,
             ),
           ),
@@ -48,7 +53,8 @@ class VehicleTypeSelector extends StatelessWidget {
   Widget _buildOption({
     required VehicleType type,
     required String label,
-    required IconData icon,
+    required IconData activeIcon,
+    required IconData inactiveIcon,
     required bool isSelected,
   }) {
     return GestureDetector(
@@ -56,26 +62,34 @@ class VehicleTypeSelector extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        curve: Curves.easeInOut,
+        curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primaryRed : Colors.transparent,
-          borderRadius: BorderRadius.circular(8.0),
+          borderRadius: BorderRadius.circular(10.0),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primaryRed.withValues(alpha: 0.24),
+                    blurRadius: 8.0,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
         ),
         child: Center(
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                icon,
+                isSelected ? activeIcon : inactiveIcon,
                 size: 18.0,
                 color: isSelected ? Colors.white : AppColors.textSecondary,
               ),
               const SizedBox(width: 8.0),
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 14.0,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                style: AppTypography.button.copyWith(
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                   color: isSelected ? Colors.white : AppColors.textSecondary,
                 ),
               ),

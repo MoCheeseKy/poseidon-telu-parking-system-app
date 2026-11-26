@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
+import 'package:poseidon/core/network/api_exception.dart';
+import 'package:poseidon/core/theme/app_transitions.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/data/mock/mock_user_profile_data.dart';
-import 'package:poseidon/ui/core/widgets/poseidon_brand_logo.dart';
+import 'package:poseidon/ui/core/widgets/app_toast.dart';
+import 'package:poseidon/ui/core/widgets/loading_dialog.dart';
 import 'package:poseidon/ui/core/widgets/poseidon_sub_app_bar.dart';
+import 'package:poseidon/ui/core/widgets/vector_illustration.dart';
 
 class LoginScreen extends StatefulWidget {
   final UserProfileStore? store;
 
   const LoginScreen({super.key, this.store});
 
-  static MaterialPageRoute<void> route({UserProfileStore? store}) {
-    return MaterialPageRoute<void>(
+  static Route<void> route({UserProfileStore? store}) {
+    return AppPageRoute<void>(
       builder: (_) => LoginScreen(store: store),
     );
   }
@@ -23,6 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
   bool _obscurePassword = true;
+  bool _isSubmitting = false;
   String? _errorMessage;
 
   UserProfileStore get _store =>
@@ -44,7 +51,9 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
+    if (_isSubmitting) return;
+
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
@@ -64,22 +73,52 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() {
       _errorMessage = null;
+      _isSubmitting = true;
     });
 
-    _store.login(email: email, password: password);
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Berhasil masuk sebagai ${_store.profile.fullName}'),
-          backgroundColor: AppColors.statusGreen,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-        ),
+    try {
+      await LoadingDialog.run(
+        context,
+        message: 'Memverifikasi akun SSO...',
+        action: () => _store.loginWithBackend(email: email, password: password),
       );
+      if (!mounted) return;
 
-    Navigator.pop(context);
+      await AppToast.success(
+        context,
+        title: 'Berhasil Masuk',
+        message: 'Selamat datang kembali, ${_store.profile.fullName}!',
+        autoCloseDuration: const Duration(seconds: 3),
+        primaryLabel: 'Lanjutkan Sekarang',
+      );
+      if (!mounted) return;
+
+      Navigator.pop(context);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.message;
+      });
+      await AppToast.error(
+        context,
+        title: 'Gagal Masuk Akun',
+        message: e.message,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      const msg =
+          'Gagal terhubung ke server. Periksa koneksi Anda lalu coba lagi.';
+      setState(() {
+        _errorMessage = msg;
+      });
+      await AppToast.offline(context, message: msg);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
   }
 
   void _fillDemoCredentials() {
@@ -103,56 +142,23 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: const EdgeInsets.fromLTRB(20.0, 24.0, 20.0, 32.0),
               physics: const BouncingScrollPhysics(),
               children: [
-                // Centered App Logo
-                Center(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18.0),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primaryRed.withValues(alpha: 0.2),
-                          blurRadius: 16.0,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18.0),
-                      child: Image.asset(
-                        'assets/images/poseidong_logo.jpg',
-                        width: 72.0,
-                        height: 72.0,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const PoseidonBrandLogo(
-                            size: 72.0,
-                            borderRadius: 18.0,
-                          );
-                        },
-                      ),
-                    ),
-                  ),
+                // Playful Vector Illustration Hero
+                const VectorIllustrationBanner(
+                  assetPath: AppVectorAssets.login,
+                  height: 148.0,
+                  illustrationHeight: 120.0,
                 ),
                 const SizedBox(height: 18.0),
                 const Text(
                   'Masuk ke Poseidon',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 22.0,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppTypography.pageTitle,
                 ),
                 const SizedBox(height: 6.0),
                 const Text(
                   'Gunakan akun SSO Telkom University untuk mengakses seluruh layanan parkir kampus.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13.0,
-                    height: 1.45,
-                    color: AppColors.textSecondary,
-                  ),
+                  style: AppTypography.bodySmall,
                 ),
                 const SizedBox(height: 24.0),
 
@@ -296,10 +302,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
+                                  ? IconsaxPlusBold.eye
+                                  : IconsaxPlusBold.eye_slash,
                               size: 20.0,
-                              color: const Color(0xFF6B7280),
+                              color: AppColors.textSecondary,
                             ),
                             onPressed: () {
                               setState(() {
@@ -336,7 +342,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         height: 48.0,
                         child: ElevatedButton(
                           key: const Key('submit_login_button'),
-                          onPressed: _handleLogin,
+                          onPressed: _isSubmitting ? null : _handleLogin,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primaryRed,
                             foregroundColor: Colors.white,
@@ -345,13 +351,22 @@ class _LoginScreenState extends State<LoginScreen> {
                               borderRadius: BorderRadius.circular(12.0),
                             ),
                           ),
-                          child: const Text(
-                            'Masuk ke Akun',
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                          child: _isSubmitting
+                              ? const SizedBox(
+                                  width: 20.0,
+                                  height: 20.0,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text(
+                                  'Masuk ke Akun',
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                         ),
                       ),
                       const SizedBox(height: 10.0),
@@ -363,9 +378,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: TextButton.icon(
                           onPressed: _fillDemoCredentials,
                           icon: const Icon(
-                            Icons.auto_fix_high_rounded,
+                            IconsaxPlusBold.magicpen,
                             size: 16.0,
-                            color: Color(0xFF4B5563),
+                            color: AppColors.textSecondary,
                           ),
                           label: const Text(
                             'Isi Otomatis Akun Mahasiswa Demo',
@@ -388,9 +403,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.lock_outline_rounded,
-                        size: 14.0,
-                        color: Color(0xFF6B7280),
+                        IconsaxPlusBold.lock,
+                        size: 15.0,
+                        color: AppColors.textSecondary,
                       ),
                       SizedBox(width: 6.0),
                       Flexible(

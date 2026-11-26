@@ -47,6 +47,7 @@ abstract class GeolocatorAdapter {
   Future<LocationPermission> checkPermission();
   Future<LocationPermission> requestPermission();
   Future<LatLng> getCurrentCoordinates({Duration timeLimit});
+  Stream<LatLng> getPositionStream({int distanceFilterMeters = 8});
   Future<bool> openAppSettings();
   Future<bool> openLocationSettings();
 }
@@ -80,6 +81,16 @@ class DefaultGeolocatorAdapter implements GeolocatorAdapter {
       ),
     );
     return LatLng(position.latitude, position.longitude);
+  }
+
+  @override
+  Stream<LatLng> getPositionStream({int distanceFilterMeters = 8}) {
+    return Geolocator.getPositionStream(
+      locationSettings: LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: distanceFilterMeters,
+      ),
+    ).map((position) => LatLng(position.latitude, position.longitude));
   }
 
   @override
@@ -131,6 +142,21 @@ class LocationService {
       return await adapter.openLocationSettings();
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Streams validated user coordinates while active navigation is running.
+  Stream<LatLng> watchUserLocation({int distanceFilterMeters = 8}) {
+    try {
+      return adapter
+          .getPositionStream(distanceFilterMeters: distanceFilterMeters)
+          .where(
+            (coords) =>
+                Building.isValidCoordinate(coords.latitude, coords.longitude),
+          )
+          .handleError((_) {});
+    } catch (_) {
+      return const Stream<LatLng>.empty();
     }
   }
 

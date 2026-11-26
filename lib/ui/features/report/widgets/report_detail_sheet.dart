@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
 import 'package:poseidon/data/models/report_item.dart';
+import 'package:poseidon/ui/core/widgets/app_toast.dart';
 import 'package:poseidon/ui/core/widgets/drag_handle.dart';
+import 'package:poseidon/ui/core/widgets/loading_dialog.dart';
+import 'package:poseidon/ui/core/widgets/login_prompt_sheet.dart';
 
 class ReportDetailSheet extends StatelessWidget {
   final ReportItem report;
-  final VoidCallback? onCancelReport;
+  final Future<void> Function()? onCancelReport;
 
   const ReportDetailSheet({
     super.key,
@@ -16,7 +20,7 @@ class ReportDetailSheet extends StatelessWidget {
   static void show(
     BuildContext context, {
     required ReportItem report,
-    VoidCallback? onCancelReport,
+    Future<void> Function()? onCancelReport,
   }) {
     showModalBottomSheet(
       context: context,
@@ -29,58 +33,47 @@ class ReportDetailSheet extends StatelessWidget {
     );
   }
 
-  void _confirmCancel(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16.0),
-        ),
-        title: const Text(
-          'Batalkan Laporan?',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18.0),
-        ),
-        content: const Text(
-          'Apakah Anda yakin ingin membatalkan laporan kendala ini?',
-          style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text(
-              'Kembali',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(dialogContext); // close dialog
-              Navigator.pop(context); // close sheet
-              onCancelReport?.call();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  backgroundColor: AppColors.textPrimary,
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10.0),
-                  ),
-                  content: const Text(
-                    'Laporan telah berhasil dibatalkan.',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryRed,
-              foregroundColor: Colors.white,
-              elevation: 0,
-            ),
-            child: const Text('Ya, Batalkan'),
-          ),
-        ],
-      ),
+  Future<void> _confirmCancel(BuildContext context) async {
+    final confirmed = await ActionConfirmSheet.show(
+      context,
+      title: 'Batalkan Laporan?',
+      description:
+          'Apakah kamu yakin ingin membatalkan laporan kendala parkir ini?',
+      confirmLabel: 'Ya, Batalkan',
+      cancelLabel: 'Kembali',
+      icon: IconsaxPlusBold.trash,
+      isDestructive: true,
     );
+    if (!confirmed || !context.mounted) return;
+
+    final sheetNavigator = Navigator.of(context);
+    try {
+      if (onCancelReport != null) {
+        await LoadingDialog.run(
+          context,
+          message: 'Membatalkan laporan...',
+          action: onCancelReport!,
+        );
+      }
+      if (context.mounted) {
+        await AppToast.info(
+          context,
+          title: 'Laporan Dibatalkan',
+          message: 'Laporan kendala parkir berhasil dibatalkan.',
+        );
+      }
+      if (sheetNavigator.canPop()) {
+        sheetNavigator.pop();
+      }
+    } catch (_) {
+      if (context.mounted) {
+        AppToast.error(
+          context,
+          title: 'Gagal Membatalkan',
+          message: 'Terjadi kendala saat membatalkan laporan. Coba lagi.',
+        );
+      }
+    }
   }
 
   Widget _buildEvidencePreview() {
@@ -94,6 +87,29 @@ class ReportDetailSheet extends StatelessWidget {
     }
 
     if (report.imageAttachment != null && report.imageAttachment!.isNotEmpty) {
+      if (report.isNetworkAttachment) {
+        return Image.network(
+          report.imageAttachment!,
+          height: 190.0,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            return Container(
+              height: 190.0,
+              width: double.infinity,
+              color: const Color(0xFFE2E8F0),
+              child: const Center(
+                child: Icon(
+                  Icons.image_outlined,
+                  size: 40.0,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            );
+          },
+        );
+      }
+
       return Image.asset(
         report.imageAttachment!,
         height: 190.0,

@@ -58,4 +58,84 @@ class ParkingLocation {
 
   double get availabilityRatio =>
       totalSlots > 0 ? (availableSlots / totalSlots).clamp(0.0, 1.0) : 0.0;
+
+  ParkingLocation copyWith({
+    bool? isFavorite,
+    int? availableSlots,
+    int? occupiedSlots,
+    ParkingStatus? status,
+    String? customStatusText,
+  }) {
+    return ParkingLocation(
+      id: id,
+      name: name,
+      mapName: mapName,
+      subArea: subArea,
+      gateInfo: gateInfo,
+      vehicleType: vehicleType,
+      availableSlots: availableSlots ?? this.availableSlots,
+      occupiedSlots: occupiedSlots ?? this.occupiedSlots,
+      totalSlots: totalSlots,
+      status: status ?? this.status,
+      isFavorite: isFavorite ?? this.isFavorite,
+      customStatusText: customStatusText ?? this.customStatusText,
+      latitude: latitude,
+      longitude: longitude,
+      relativeMapX: relativeMapX,
+      relativeMapY: relativeMapY,
+      mapLabel: mapLabel,
+    );
+  }
+
+  factory ParkingLocation.fromJson(Map<String, dynamic> json) {
+    final vehicleStr = (json['vehicleType'] ?? 'motor').toString();
+    final statusStr = (json['status'] ?? 'available').toString();
+
+    return ParkingLocation(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? '').toString(),
+      mapName: json['mapName'] as String?,
+      subArea: (json['subArea'] ?? '').toString(),
+      gateInfo: (json['gateInfo'] ?? 'Masuk Dari Gate 1').toString(),
+      vehicleType: vehicleStr == 'mobil'
+          ? VehicleType.mobil
+          : VehicleType.motor,
+      availableSlots: (json['availableSlots'] as num?)?.toInt() ?? 0,
+      occupiedSlots: (json['occupiedSlots'] as num?)?.toInt() ?? 0,
+      totalSlots: (json['totalSlots'] as num?)?.toInt() ?? 0,
+      status: ParkingStatus.values.firstWhere(
+        (e) => e.name == statusStr,
+        orElse: () => ParkingStatus.available,
+      ),
+      isFavorite: json['isFavorite'] as bool? ?? false,
+      customStatusText: json['customStatusText'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0.0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0.0,
+      relativeMapX: (json['relativeMapX'] as num?)?.toDouble() ?? 0.0,
+      relativeMapY: (json['relativeMapY'] as num?)?.toDouble() ?? 0.0,
+      mapLabel: (json['mapLabel'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'mapName': mapName,
+      'subArea': subArea,
+      'gateInfo': gateInfo,
+      'vehicleType': vehicleType.name,
+      'availableSlots': availableSlots,
+      'occupiedSlots': occupiedSlots,
+      'totalSlots': totalSlots,
+      'status': status.name,
+      'isFavorite': isFavorite,
+      'customStatusText': customStatusText,
+      'latitude': latitude,
+      'longitude': longitude,
+      'relativeMapX': relativeMapX,
+      'relativeMapY': relativeMapY,
+      'mapLabel': mapLabel,
+    };
+  }
 }

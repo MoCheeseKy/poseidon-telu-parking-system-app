@@ -4,32 +4,42 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:poseidon/core/constants/app_colors.dart';
+import 'package:poseidon/core/theme/app_typography.dart';
 import 'package:poseidon/data/mock/mock_parking_data.dart';
 import 'package:poseidon/data/models/building.dart';
 import 'package:poseidon/data/models/parking_location.dart';
+import 'package:poseidon/data/models/route_info.dart';
 import 'package:poseidon/services/location_service.dart';
 import 'package:poseidon/services/recommendation_service.dart';
+import 'package:poseidon/ui/core/widgets/app_toast.dart';
+import 'package:poseidon/ui/core/widgets/loading_dialog.dart';
 import 'package:poseidon/ui/core/widgets/parking_tooltip_marker.dart';
+import 'package:poseidon/ui/core/widgets/permission_request_sheet.dart';
 
 class ParkingMapController {
   VoidCallback? _onResetPosition;
   ValueChanged<ParkingLocation>? _onFocusLocation;
+  ValueChanged<List<LatLng>>? _onFitRouteBounds;
   Future<void> Function()? _onLocateCurrentUser;
 
   void _attach({
     required VoidCallback onResetPosition,
     required ValueChanged<ParkingLocation> onFocusLocation,
+    required ValueChanged<List<LatLng>> onFitRouteBounds,
     required Future<void> Function() onLocateCurrentUser,
   }) {
     _onResetPosition = onResetPosition;
     _onFocusLocation = onFocusLocation;
+    _onFitRouteBounds = onFitRouteBounds;
     _onLocateCurrentUser = onLocateCurrentUser;
   }
 
   void _detach() {
     _onResetPosition = null;
     _onFocusLocation = null;
+    _onFitRouteBounds = null;
     _onLocateCurrentUser = null;
   }
 
@@ -39,6 +49,9 @@ class ParkingMapController {
   /// Centers and zooms the map onto [location].
   void focusOnLocation(ParkingLocation location) =>
       _onFocusLocation?.call(location);
+
+  /// Fits the map camera to show the full route polyline.
+  void fitRouteBounds(List<LatLng> points) => _onFitRouteBounds?.call(points);
 
   /// Explicitly requests current GPS position and centers the map on the user.
   Future<void> locateCurrentUser() =>
@@ -50,6 +63,8 @@ class InteractiveMapCanvas extends StatefulWidget {
   final ValueListenable<ParkingLocation?>? selectedLocationListenable;
   final ValueListenable<LatLng?>? userLocationListenable;
   final ValueListenable<bool>? routeVisibleListenable;
+  final ValueListenable<RouteInfo?>? routeInfoListenable;
+  final ValueListenable<bool>? isRoutingLoadingListenable;
   final ValueChanged<ParkingLocation>? onMarkerTap;
   final ValueChanged<LatLng>? onUserLocationUpdated;
   final VoidCallback? onClearRoute;
@@ -64,6 +79,8 @@ class InteractiveMapCanvas extends StatefulWidget {
     this.selectedLocationListenable,
     this.userLocationListenable,
     this.routeVisibleListenable,
+    this.routeInfoListenable,
+    this.isRoutingLoadingListenable,
     this.onMarkerTap,
     this.onUserLocationUpdated,
     this.onClearRoute,
@@ -88,6 +105,8 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
   late final ValueNotifier<ParkingLocation?> _fallbackSelectionNotifier;
   late final ValueNotifier<LatLng?> _fallbackUserLocationNotifier;
   late final ValueNotifier<bool> _fallbackRouteVisibleNotifier;
+  late final ValueNotifier<RouteInfo?> _fallbackRouteInfoNotifier;
+  late final ValueNotifier<bool> _fallbackRoutingLoadingNotifier;
 
   bool _isMapReady = false;
   bool _isLocatingUser = false;
@@ -102,6 +121,12 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
   ValueListenable<bool> get _routeVisibleListenable =>
       widget.routeVisibleListenable ?? _fallbackRouteVisibleNotifier;
 
+  ValueListenable<RouteInfo?> get _routeInfoListenable =>
+      widget.routeInfoListenable ?? _fallbackRouteInfoNotifier;
+
+  ValueListenable<bool> get _routingLoadingListenable =>
+      widget.isRoutingLoadingListenable ?? _fallbackRoutingLoadingNotifier;
+
   @override
   void initState() {
     super.initState();
@@ -110,6 +135,8 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
     _fallbackSelectionNotifier = ValueNotifier<ParkingLocation?>(null);
     _fallbackUserLocationNotifier = ValueNotifier<LatLng?>(null);
     _fallbackRouteVisibleNotifier = ValueNotifier<bool>(true);
+    _fallbackRouteInfoNotifier = ValueNotifier<RouteInfo?>(null);
+    _fallbackRoutingLoadingNotifier = ValueNotifier<bool>(false);
     _attachController(widget.controller);
   }
 
@@ -126,6 +153,7 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
     controller?._attach(
       onResetPosition: _resetToInitialPosition,
       onFocusLocation: _focusOnLocation,
+      onFitRouteBounds: _fitRouteBounds,
       onLocateCurrentUser: _locateCurrentUser,
     );
   }
@@ -136,6 +164,8 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
     _fallbackSelectionNotifier.dispose();
     _fallbackUserLocationNotifier.dispose();
     _fallbackRouteVisibleNotifier.dispose();
+    _fallbackRouteInfoNotifier.dispose();
+    _fallbackRoutingLoadingNotifier.dispose();
     _tileProvider.dispose();
     _mapController.dispose();
     super.dispose();
@@ -199,6 +229,28 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
     _mapController.move(adjustedCenter, targetZoom);
   }
 
+  void _fitRouteBounds(List<LatLng> points) {
+    if (!_isMapReady || points.length < 2) return;
+    final bounds = LatLngBounds.fromPoints(points);
+    if (bounds.southWest == bounds.northEast) {
+      final adjustedCenter = _offsetForBottomInset(
+        points.first,
+        zoom: _focusedZoom,
+        bottomInsetPx: 220.0,
+      );
+      _mapController.move(adjustedCenter, _focusedZoom);
+      return;
+    }
+    _mapController.fitCamera(
+      CameraFit.bounds(
+        bounds: bounds,
+        padding: const EdgeInsets.fromLTRB(44.0, 80.0, 68.0, 260.0),
+        maxZoom: _focusedZoom,
+        minZoom: _minZoom,
+      ),
+    );
+  }
+
   void _moveCameraToUserPosition(LatLng coordinates) {
     if (!_isMapReady) return;
     final targetZoom = math.max(_mapController.camera.zoom, _userLocationZoom);
@@ -212,11 +264,22 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
 
   Future<void> _locateCurrentUser() async {
     if (_isLocatingUser) return;
+
+    final allowed = await PermissionRequestSheet.ensureAccepted(
+      context,
+      kind: AppPermissionKind.location,
+    );
+    if (!mounted || !allowed) return;
+
     setState(() {
       _isLocatingUser = true;
     });
 
-    final result = await widget.locationService.getCurrentLocation();
+    final result = await LoadingDialog.run(
+      context,
+      message: 'Mencari posisi GPS...',
+      action: () => widget.locationService.getCurrentLocation(),
+    );
     if (!mounted) return;
 
     setState(() {
@@ -236,36 +299,22 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
       return;
     }
 
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
-
-    messenger.hideCurrentSnackBar();
-    SnackBarAction? action;
+    String? actionLabel;
+    VoidCallback? onAction;
     if (result.status == LocationResultStatus.permissionPermanentlyDenied) {
-      action = SnackBarAction(
-        label: 'Pengaturan',
-        textColor: Colors.white,
-        onPressed: () {
-          widget.locationService.openAppSettings();
-        },
-      );
+      actionLabel = 'Pengaturan';
+      onAction = () => widget.locationService.openAppSettings();
     } else if (result.status == LocationResultStatus.serviceDisabled) {
-      action = SnackBarAction(
-        label: 'Aktifkan',
-        textColor: Colors.white,
-        onPressed: () {
-          widget.locationService.openLocationSettings();
-        },
-      );
+      actionLabel = 'Aktifkan';
+      onAction = () => widget.locationService.openLocationSettings();
     }
 
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(result.message),
-        duration: const Duration(seconds: 3),
-        backgroundColor: AppColors.textPrimary,
-        action: action,
-      ),
+    AppToast.warning(
+      context,
+      title: 'Lokasi GPS Belum Aktif',
+      message: result.message,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
   }
 
@@ -337,6 +386,8 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
           _selectionListenable,
           _userLocationListenable,
           _routeVisibleListenable,
+          _routeInfoListenable,
+          _routingLoadingListenable,
         ]);
 
         return Stack(
@@ -369,17 +420,16 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
                     tileProvider: _tileProvider,
                   ),
 
-                  // Demo-Only Straight-Line Visual Route Layer
-                  // Shown only when user GPS location and a selected parking
-                  // destination are both active and route display is enabled.
+                  // Active Route Polyline Layer (Road-snapped OSRM or dashed fallback)
                   AnimatedBuilder(
                     animation: mergedRouteListenables,
                     builder: (context, _) {
                       final selected = _selectionListenable.value;
                       final userPos = _userLocationListenable.value;
                       final isRouteVisible = _routeVisibleListenable.value;
+                      final routeInfo = _routeInfoListenable.value;
 
-                      final canDrawDemoRoute =
+                      final canDrawRoute =
                           isRouteVisible &&
                           selected != null &&
                           selected.hasValidCoordinates &&
@@ -389,20 +439,37 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
                             userPos.longitude,
                           );
 
-                      if (!canDrawDemoRoute) {
+                      if (!canDrawRoute) {
                         return const SizedBox.shrink();
                       }
+
+                      final hasRoadRoute =
+                          routeInfo != null &&
+                          routeInfo.isRoadRoute &&
+                          routeInfo.points.length >= 2;
+                      final points =
+                          routeInfo != null && routeInfo.points.length >= 2
+                          ? routeInfo.points
+                          : <LatLng>[userPos, selected.coordinates];
 
                       return PolylineLayer(
                         key: const Key('demo_route_polyline_layer'),
                         polylines: [
                           Polyline(
-                            points: [userPos, selected.coordinates],
-                            color: AppColors.primaryRed.withValues(alpha: 0.85),
-                            strokeWidth: 3.5,
-                            pattern: StrokePattern.dashed(
-                              segments: const [10.0, 6.0],
-                            ),
+                            points: points,
+                            color: hasRoadRoute
+                                ? AppColors.primaryRed
+                                : AppColors.primaryRed.withValues(alpha: 0.85),
+                            strokeWidth: hasRoadRoute ? 4.5 : 3.5,
+                            borderColor: hasRoadRoute
+                                ? Colors.white
+                                : Colors.transparent,
+                            borderStrokeWidth: hasRoadRoute ? 2.0 : 0.0,
+                            pattern: hasRoadRoute
+                                ? const StrokePattern.solid()
+                                : StrokePattern.dashed(
+                                    segments: const [10.0, 6.0],
+                                  ),
                           ),
                         ],
                       );
@@ -500,32 +567,36 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
                       },
                     ),
 
-                  // Proper OpenStreetMap Attribution (placed top-left above bottom sheets)
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      left: 12.0,
-                      top: 12.0,
-                      right: 68.0,
-                    ),
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(6.0),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: DefaultTextStyle(
-                            style: const TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary,
-                            ),
-                            child: SimpleAttributionWidget(
-                              alignment: Alignment.topLeft,
-                              backgroundColor: Colors.white.withValues(
-                                alpha: 0.88,
+                  // Proper OpenStreetMap Attribution (placed top-left beside notification button)
+                  SafeArea(
+                    top: true,
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: 70.0,
+                        top: 22.0,
+                        right: 70.0,
+                      ),
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(6.0),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: DefaultTextStyle(
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
                               ),
-                              source: const Text('OpenStreetMap contributors'),
+                              child: SimpleAttributionWidget(
+                                alignment: Alignment.topLeft,
+                                backgroundColor: Colors.white.withValues(
+                                  alpha: 0.88,
+                                ),
+                                source: const Text('OpenStreetMap contributors'),
+                              ),
                             ),
                           ),
                         ),
@@ -536,13 +607,15 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
               ),
             ),
 
-            // Demo Route Disclaimer & Clear Pill (shown only when demo route is drawn)
+            // Route Info & Clear Pill (shown when navigation route is visible)
             AnimatedBuilder(
               animation: mergedRouteListenables,
               builder: (context, _) {
                 final selected = _selectionListenable.value;
                 final userPos = _userLocationListenable.value;
                 final isRouteVisible = _routeVisibleListenable.value;
+                final routeInfo = _routeInfoListenable.value;
+                final isRoutingLoading = _routingLoadingListenable.value;
 
                 final showBanner =
                     isRouteVisible &&
@@ -558,17 +631,30 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
                   return const SizedBox.shrink();
                 }
 
-                final approxMeters =
-                    RecommendationService.calculateStraightLineDistanceMeters(
-                      startLatitude: userPos.latitude,
-                      startLongitude: userPos.longitude,
-                      endLatitude: selected.latitude,
-                      endLongitude: selected.longitude,
-                    );
-                final distanceText =
-                    RecommendationService.formatStraightLineDistance(
-                      approxMeters,
-                    );
+                final bool hasRoadDuration =
+                    routeInfo != null &&
+                    routeInfo.isRoadRoute &&
+                    routeInfo.formattedDuration.isNotEmpty;
+                final String primaryLabel;
+                if (isRoutingLoading && routeInfo == null) {
+                  primaryLabel = 'Memuat rute jalan...';
+                } else if (routeInfo != null) {
+                  primaryLabel = routeInfo.isRoadRoute
+                      ? routeInfo.formattedDistance
+                      : routeInfo.formattedMapBanner;
+                } else {
+                  final approxMeters =
+                      RecommendationService.calculateStraightLineDistanceMeters(
+                        startLatitude: userPos.latitude,
+                        startLongitude: userPos.longitude,
+                        endLatitude: selected.latitude,
+                        endLongitude: selected.longitude,
+                      );
+                  primaryLabel =
+                      RecommendationService.formatStraightLineDistance(
+                        approxMeters,
+                      );
+                }
 
                 return Positioned(
                   top: 12.0,
@@ -581,59 +667,92 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
                       alignment: Alignment.topLeft,
                       child: Container(
                         key: const Key('demo_route_info_pill'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10.0,
-                        vertical: 5.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.95),
-                        borderRadius: BorderRadius.circular(18.0),
-                        border: Border.all(color: AppColors.border),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black12,
-                            blurRadius: 4.0,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.straighten,
-                            size: 14.0,
-                            color: AppColors.primaryRed,
-                          ),
-                          const SizedBox(width: 6.0),
-                          Flexible(
-                            child: Text(
-                              '$distanceText (estimasi, bukan rute jalan)',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11.0,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12.0,
+                          vertical: 7.0,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.96),
+                          borderRadius: BorderRadius.circular(20.0),
+                          border: Border.all(color: AppColors.subtleCardBorder),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 10.0,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isRoutingLoading)
+                              const SizedBox(
+                                width: 13.0,
+                                height: 13.0,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.0,
+                                  color: AppColors.primaryRed,
+                                ),
+                              )
+                            else
+                              Icon(
+                                (routeInfo?.isRoadRoute ?? false)
+                                    ? IconsaxPlusBold.routing_2
+                                    : IconsaxPlusLinear.discover,
+                                size: 15.0,
+                                color: AppColors.primaryRed,
+                              ),
+                            const SizedBox(width: 6.0),
+                            Flexible(
+                              child: Text(
+                                primaryLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.badge.copyWith(
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6.0),
-                          GestureDetector(
-                            key: const Key('clear_demo_route_button'),
-                            onTap: _handleClearDemoRoute,
-                            child: const Icon(
-                              Icons.close,
-                              size: 15.0,
-                              color: AppColors.textSecondary,
+                            if (hasRoadDuration) ...[
+                              Container(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 8.0,
+                                ),
+                                width: 1.0,
+                                height: 12.0,
+                                color: AppColors.border,
+                              ),
+                              const Icon(
+                                IconsaxPlusBold.clock,
+                                size: 14.0,
+                                color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 4.0),
+                              Text(
+                                routeInfo.formattedDuration,
+                                style: AppTypography.badge.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(width: 8.0),
+                            GestureDetector(
+                              key: const Key('clear_demo_route_button'),
+                              onTap: _handleClearDemoRoute,
+                              child: const Icon(
+                                Icons.close_rounded,
+                                size: 15.0,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
+                );
             },
           ),
 
@@ -691,7 +810,7 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
                             ),
                           )
                         : const Icon(
-                            Icons.my_location,
+                            IconsaxPlusBold.gps,
                             size: 20.0,
                             color: AppColors.primaryRed,
                           ),
@@ -704,7 +823,7 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
                     tooltip: 'Kembali ke posisi awal kampus',
                     onPressed: _resetToInitialPosition,
                     child: const Icon(
-                      Icons.explore_outlined,
+                      IconsaxPlusBold.discover,
                       size: 20.0,
                       color: AppColors.textPrimary,
                     ),
@@ -723,7 +842,7 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
                             ? () => _focusOnLocation(selectedLocation)
                             : null,
                         child: Icon(
-                          Icons.center_focus_strong_outlined,
+                          IconsaxPlusLinear.gps,
                           size: 20.0,
                           color: hasSelection
                               ? AppColors.primaryRed
@@ -738,13 +857,16 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(8.0),
-                      border: Border.all(color: AppColors.border, width: 0.8),
-                      boxShadow: const [
+                      borderRadius: BorderRadius.circular(12.0),
+                      border: Border.all(
+                        color: AppColors.subtleCardBorder,
+                        width: 1.0,
+                      ),
+                      boxShadow: [
                         BoxShadow(
-                          color: Colors.black12,
-                          blurRadius: 6.0,
-                          offset: Offset(0, 2),
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 10.0,
+                          offset: const Offset(0, 3),
                         ),
                       ],
                     ),
@@ -752,18 +874,18 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
                       children: [
                         _buildSmallIconButton(
                           buttonKey: const Key('zoom_in_map_button'),
-                          icon: Icons.add,
+                          icon: IconsaxPlusLinear.add,
                           tooltip: 'Perbesar peta',
                           onPressed: _zoomIn,
                         ),
                         Container(
-                          width: 28.0,
+                          width: 26.0,
                           height: 1.0,
-                          color: AppColors.border,
+                          color: AppColors.subtleCardBorder,
                         ),
                         _buildSmallIconButton(
                           buttonKey: const Key('zoom_out_map_button'),
-                          icon: Icons.remove,
+                          icon: IconsaxPlusLinear.minus,
                           tooltip: 'Perkecil peta',
                           onPressed: _zoomOut,
                         ),
@@ -823,8 +945,8 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas> {
           key: buttonKey,
           onTap: onPressed,
           child: SizedBox(
-            width: 36.0,
-            height: 36.0,
+            width: 38.0,
+            height: 38.0,
             child: Icon(icon, size: 18.0, color: AppColors.textPrimary),
           ),
         ),
